@@ -1,7 +1,8 @@
 /* Adivina los pueblos: the map of a province (write the names, or touch the place) and the town of the day. No library, nothing leaves the phone but a count. */
 (() => {
   'use strict';
-  const $ = (id) => document.getElementById(id), INK = '#14150f', PAPER = '#e7eae4', LAND = '#fcfdfb', RED = '#c9301c', FONT = 'Rotulo, "Arial Narrow", Arial, sans-serif';
+  const $ = (id) => document.getElementById(id), FONT = 'Rotulo, "Arial Narrow", Arial, sans-serif';
+  let INK = '#14150f', PAPER = '#e7eae4', LAND = '#fcfdfb', RED = '#c9301c';   // a newspaper's page brings its own (D.paper, tools/press.py)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = { get(k, or) { try { return JSON.parse(localStorage.getItem('adivina:' + k)) || or; } catch (e) { return or; } }, set(k, v) { try { localStorage.setItem('adivina:' + k, JSON.stringify(v)); } catch (e) { /* a closed store: the game goes on without memory */ } } };
   // the words of the maps; a page in another language brings its own (WORDS in build.py)
@@ -233,9 +234,9 @@
     const past = () => well.size > round.right, whole = () => well.size === N;   // more than one round of «find it» played; every town found
     function numbers() {
       const n = mode === 'write' ? count() : round.right; $('n').textContent = n; $('of').textContent = said(X.of, { N: mode === 'write' ? N : round.l.length });
-      const none = mode === 'write' && !n; $('send').hidden = mode === 'write' ? none : !round.over; $('give').hidden = mode !== 'write' || shown || none || n === N; $('fresh').hidden = mode === 'write' ? !(shown || n === N) : !round.over; $('fresh').textContent = mode === 'write' || whole() ? X.restart : tx('others', { n: Math.min(20, N - well.size) });
+      const none = mode === 'write' && !n; $('send').hidden = mode === 'write' ? none : !round.over; $('give').hidden = mode !== 'write' || shown || none || n === N; $('fresh').hidden = mode === 'write' ? !(shown || n === N) : !round.over || !!D.paper; $('fresh').textContent = mode === 'write' || whole() ? X.restart : tx('others', { n: Math.min(20, N - well.size) });
       $('write').hidden = mode !== 'write' || shown || n === N; $('ask').hidden = mode === 'write' || round.over; const end = mode === 'write' ? shown || n === N : round.over; $('end').hidden = !end; $('count').hidden = end;
-      if (end) { $('end').textContent = mode === 'write' ? sentence('') + '.' : whole() ? tx('found') : tx('right', { n: round.right, N: round.l.length }) + (past() ? ' ' + tx('far', { n: well.size }) : ''); }
+      if (end) { $('end').textContent = mode === 'write' ? sentence('') + '.' : whole() ? tx('found') : tx('right', { n: round.right, N: round.l.length }) + (D.paper ? ' Mañana, otros diez.' : past() ? ' ' + tx('far', { n: well.size }) : ''); }
       $('missing').hidden = !(mode === 'write' && shown && n < N);
       document.documentElement.classList.toggle('over', end);
     }
@@ -252,17 +253,23 @@
       if (!sure) { sure = setTimeout(() => { sure = 0; numbers(); }, 3500); $('fresh').textContent = tx('sure', { n: count() }); return; }
       clearTimeout(sure); sure = 0; mine.clear(); found.clear(); shown = false; save(); numbers(); book(); setTimeout(size, 60);
     });
-    $('send').addEventListener('click', () => send((mode === 'write' ? sentence('i') : past() ? tx('ifar', { n: well.size }) : tx('iright', { n: round.right, N: round.l.length })) + '. ' + X.you + '\n' + 'https://cesio.es/adivina-pueblos/' + (D.path || D.s) + '/', picture()));
+    $('send').addEventListener('click', () => send((mode === 'write' ? sentence('i') : past() ? tx('ifar', { n: well.size }) : tx('iright', { n: round.right, N: round.l.length })) + '. ' + X.you + '\n' + (D.paper ? D.paper.name : 'https://cesio.es/adivina-pueblos/' + (D.path || D.s) + '/'), picture()));
     function picture() {   // what arrives at the other phone: how many, of which land, and the question
       const w = 1080, h = 1350, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'), m = document.createElement('canvas'), mh = 900; m.width = w - 80; m.height = mh; draw(m.getContext('2d'), w - 80, mh, 1, { k: 1, x: 0, y: 0 }, false);
       const fit = (text, size, x, y) => { q.font = size + 'px ' + FONT; const wide = q.measureText(text).width; if (wide > w - 40 - x) { q.font = Math.floor(size * (w - 40 - x) / wide) + 'px ' + FONT; } q.fillText(text, x, y); };
       q.fillStyle = PAPER; q.fillRect(0, 0, w, h); q.fillStyle = INK; q.textBaseline = 'alphabetic'; q.textAlign = 'left'; const all = mode === 'write' || past(), n = String(mode === 'write' ? count() : past() ? well.size : round.right); q.font = '230px ' + FONT; q.fillText(n, 34, 214); const x = 34 + q.measureText(n).width + 28;
-      fit(tx('pic', { N: all ? N : round.l.length }), 66, x, 126); fit(D.d, 66, x, 206); q.drawImage(m, 40, 254); fit(X.you, 84, 38, 1246); fit('cesio.es/adivina-pueblos/' + (D.path || D.s), 42, 40, 1314); return c;
+      fit(tx('pic', { N: all ? N : round.l.length }), 66, x, 126); fit(D.d, 66, x, 206); q.drawImage(m, 40, 254); fit(X.you, 84, 38, 1246); fit(D.paper ? D.paper.name : 'cesio.es/adivina-pueblos/' + (D.path || D.s), 42, 40, 1314); return c;
     }
 
     // ---------------- where is it ----------------
     const round = { l: [], at: 0, miss: 0, right: 0, over: false, wait: 0, map: new Map() }, well = new Set((store.get(D.s + ':map', [])).filter((id) => at.has(id)).map((id) => at.get(id)));   // well: found at the first touch, in this round or before; they are not asked again
+    function ten() {   // D.paper: ten towns a day, the same for everybody; those of yesterday do not come back until the whole land has been asked
+      const l = T.map((t) => t.i), day = today() - 1, per = Math.floor(N / 10); let s = Math.floor(day / per) * 7919 + 17;
+      for (let i = l.length - 1; i > 0; i--) { s = (s * 48271) % 2147483647; const j = s % (i + 1); [l[i], l[j]] = [l[j], l[i]]; }
+      Object.assign(round, { l: l.slice(day % per * 10, day % per * 10 + 10), at: 0, miss: 0, right: 0, over: false, wait: 0, map: new Map() }); well.clear();
+    }
     function ask(fresh) {
+      if (fresh && D.paper) { ten(); fresh = false; }
       if (fresh) { if (whole()) { well.clear(); } const rest = T.filter((t) => !well.has(t.i)).sort((a, b) => b.pop - a.pop), pool = rest.slice(0, Math.max(20, Math.ceil(rest.length * 0.7))), l = pool.map((t) => [Math.random() ** (1 / Math.sqrt(t.pop + 50)), t.i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map((x) => x[1]); Object.assign(round, { l: l.sort(() => Math.random() - 0.5), at: 0, miss: 0, right: 0, over: false, wait: 0, map: new Map() }); view.k = 1; hold(); }
       found.clear(); for (const x of round.map) { found.set(...x); } lamp = -1;
       if (round.at >= round.l.length) { round.over = true; for (const i of well) { if (!found.has(i)) { found.set(i, 1); } } tell('win'); book(); view.k = 1; hold(); setTimeout(size, 60); } else { const b = document.createElement('b'), [a, z] = X.where.split('{t}'); b.textContent = T[round.l[round.at]].say + z; $('ask').replaceChildren(a, b); }
@@ -292,6 +299,7 @@
     }
     for (const b of document.querySelectorAll('[data-mode]')) { b.addEventListener('click', () => turn(b.dataset.mode)); }
 
+    if (D.paper) { mode = 'find'; ask(true); }
     if (shown) { reveal(); book(); }
     for (const x of mine) { found.set(...x); }
     numbers(); size(); new ResizeObserver(size).observe(cv.parentNode); if (document.fonts) { document.fonts.load('19px Rotulo').then(() => { hatches.x = 0; asked(); }, () => 0); }
@@ -365,5 +373,14 @@
     window.ADIVINA = { J, guess: (i) => guess(i), list: () => L, state: () => ({ n, over, me, zoomed }) };
   }
 
-  const d = $('data'); if (d) { const D = JSON.parse(d.textContent); page = D.c || 0; tell('open'); if (ours !== null) { note(ours === '0' ? 'Las visitas de este aparato vuelven a contar' : 'Las visitas de este aparato ya no se cuentan'); } if (D.days) { daily(D); } else { province(D); } }
+  // ================================================================ the page for newspapers ================================================================
+  function press(D) {
+    const pick = $('which'), show = () => { const s = pick.value, u = 'https://cesio.es/adivina-pueblos/' + s + '/'; $('free').src = '../' + s + '/mapa.png'; $('free').alt = 'Mapa: ' + pick.selectedOptions[0].textContent; $('save').href = '../' + s + '/mapa.png'; $('save').download = 'pueblos-' + s + '.png'; $('go').href = '../' + s + '/'; $('link').dataset.u = u; };
+    pick.addEventListener('change', show); show();
+    $('link').addEventListener('click', async () => { await copy($('link').dataset.u); note('Enlace copiado'); });
+    $('ask').addEventListener('click', () => tell('play'), { once: true });   // on HQ: page 93, open = press_see, play = press_write
+    window.ADIVINA = { mail: D.mail };
+  }
+
+  const d = $('data'); if (d) { const D = JSON.parse(d.textContent); page = D.c || 0; tell('open'); if (ours !== null) { note(ours === '0' ? 'Las visitas de este aparato vuelven a contar' : 'Las visitas de este aparato ya no se cuentan'); } if (D.paper) { ({ ink: INK, paper: PAPER, land: LAND, red: RED } = D.paper); } if (D.days) { daily(D); } else if (D.press) { press(D); } else { province(D); } }
 })();
