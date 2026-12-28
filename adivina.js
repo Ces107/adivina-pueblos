@@ -42,6 +42,7 @@
     } catch (e) { if (!e || e.name !== 'AbortError') { note(X.nosend); } }
   }
   function book() {
+    if ($('light')) { $('light').hidden = false; }
     const B = window.BOOK, el = $('book');
     if (!el || !B || !B.url) { return; }
     el.href = B.url; el.hidden = false; el.addEventListener('click', () => tell('book'), { once: true });
