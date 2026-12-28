@@ -12,7 +12,11 @@
   const said = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
   let page = 0;   // which page is counted: 0 the front page, the others in build.py
   const ours = new URLSearchParams(location.search).get('nosotros'); if (ours !== null) { store.set('nosotros', ours === '0' ? 0 : 1); }   // our own phones and computers open ?nosotros=1 once and are not counted any more
-  function tell(ev, how) { if (location.hostname !== 'cesio.es' || store.get('nosotros', 0)) { return; } try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, how, city: 'adivina', block: page })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
+  const SRC = (() => {   // where the visitor comes from: one word, never the address
+    const de = new URLSearchParams(location.search).get('de'); if (['wa', 'fb', 'tt', 'ig', 'yt', 'g', 'press', 'link'].includes(de)) { return de; } let h = ''; try { h = new URL(document.referrer).hostname; } catch (e) { return 'direct'; }
+    const w = [['fb', /(^|\.)(facebook\.com|fb\.me)$/], ['wa', /(^|\.)(whatsapp\.com|wa\.me)$/], ['tt', /(^|\.)tiktok\.com$/], ['ig', /(^|\.)instagram\.com$/], ['yt', /(^|\.)(youtube\.com|youtu\.be)$/], ['g', /(^|\.)google\.[a-z.]+$/]].find((x) => x[1].test(h)); return w ? w[0] : 'link';
+  })();
+  function tell(ev, how) { if (location.hostname !== 'cesio.es' || store.get('nosotros', 0)) { return; } try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, how, city: 'adivina', block: page, src: SRC })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
   const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const tight = (s) => s.replace(/ /g, '');
   const bare = (s) => { const r = s.replace(/^(el|la|los|las|l|els|les|lo|es|sa|ses|s|a|o|as|os|en) /, ''); return r.length > 1 ? r : s; };
