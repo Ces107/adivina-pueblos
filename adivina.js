@@ -4,7 +4,14 @@
   const $ = (id) => document.getElementById(id), INK = '#14150f', PAPER = '#e7eae4', LAND = '#fcfdfb', RED = '#c9301c', FONT = 'Rotulo, "Arial Narrow", Arial, sans-serif';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = { get(k, or) { try { return JSON.parse(localStorage.getItem('adivina:' + k)) || or; } catch (e) { return or; } }, set(k, v) { try { localStorage.setItem('adivina:' + k, JSON.stringify(v)); } catch (e) { /* a closed store: the game goes on without memory */ } } };
-  function tell(ev) { if (location.hostname !== 'cesio.es') { return; } try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, city: 'adivina', block: -1 })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
+  // the words of the maps; a page in another language brings its own (WORDS in build.py)
+  const X = { copied: 'Texto copiado', both: 'Texto copiado e imagen guardada', nosend: 'No se ha podido enviar', already: '{t} ya está en el mapa', many: 'Hay {n} que empiezan así', none: 'No hay ninguno con ese nombre {at}', of: 'de {N}', restart: 'Empezar de nuevo', others: 'Buscar otros {n}', sure: '¿Borrar los {n}? Toca otra vez',
+    all: 'Has puesto los {N} {u} {d}', some: 'Has puesto {n} de los {N} {u} {d}', iall: 'He puesto los {N} {u} {d}', isome: 'He puesto {n} de los {N} {u} {d}', right: 'Has encontrado {n} de {N} a la primera.', far: 'Llevas {n} de los {N}.', found: 'Has encontrado los {N} {u} {d}.', iright: 'He encontrado {n} de {N} {u} {d} en el mapa, a la primera', ifar: 'He encontrado {n} de los {N} {u} {d} en el mapa', you: '¿Cuántos sabes tú?',
+    where: '¿Dónde está {t}?', touched: 'Has tocado {t}', beside: 'Has tocado {t}. Es el de al lado', here: 'Estaba aquí. Has tocado {t}', pic: 'de {N} {u}' };
+  const said = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
+  let page = 0;   // which page is counted: 0 the front page, the others in build.py
+  const ours = new URLSearchParams(location.search).get('nosotros'); if (ours !== null) { store.set('nosotros', ours === '0' ? 0 : 1); }   // our own phones and computers open ?nosotros=1 once and are not counted any more
+  function tell(ev) { if (location.hostname !== 'cesio.es' || store.get('nosotros', 0)) { return; } try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, city: 'adivina', block: page })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
   const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const tight = (s) => s.replace(/ /g, '');
   const bare = (s) => { const r = s.replace(/^(el|la|los|las|l|els|les|lo|es|sa|ses|s|a|o|as|os|en) /, ''); return r.length > 1 ? r : s; };
@@ -30,9 +37,9 @@
     try {
       const blob = canvas && await new Promise((ok) => canvas.toBlob(ok, 'image/png')), file = blob && new File([blob], 'mi-mapa.png', { type: 'image/png' });
       if (phone && navigator.share) { await navigator.share(file && navigator.canShare && navigator.canShare({ files: [file] }) ? { text, files: [file] } : { text }); return; }
-      await copy(text); note(blob ? 'Texto copiado e imagen guardada' : 'Texto copiado');
+      await copy(text); note(blob ? X.both : X.copied);
       if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mi-mapa.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-    } catch (e) { if (!e || e.name !== 'AbortError') { note('No se ha podido enviar'); } }
+    } catch (e) { if (!e || e.name !== 'AbortError') { note(X.nosend); } }
   }
   function book() {
     const B = window.BOOK, el = $('book');
@@ -42,7 +49,7 @@
 
   // ================================================================ a province ================================================================
   function province(D) {
-    const N = D.T.length, BASQUE = /^(01|20|31|48)/;
+    Object.assign(X, D.words || {}); const N = D.T.length, me = { N, u: D.u || 'pueblos', d: D.d, at: D.at }, tx = (k, o) => said(X[k], { ...me, ...o }), BASQUE = /^(01|20|31|48)/;
     const A = D.A.map((a) => { const o = new Float64Array(a.length); let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; o[i] = x; o[i + 1] = y; } return o; });
     const side = A.map(() => []);
     const shape = (refs, who) => {
@@ -53,18 +60,18 @@
       } p.closePath(); } }
       return p;
     };
-    const T = D.T.map((t, i) => ({ i, id: t[0], name: t[1], more: t[2] ? t[2].split('|') : [], x: t[3], y: t[4], r: t[5], path: shape(t[6], i), slug: t[7], pop: t[8] || 0, say: t[1].split('/').pop() }));
+    const T = D.T.map((t, i) => ({ i, id: t[0], name: t[1], more: t[2] ? t[2].split('|') : [], x: t[3], y: t[4], r: t[5], path: shape(t[6], i), slug: t[7], pop: t[8] || 0, say: D.first ? t[1].split('/')[0] : t[1].split('/').pop() }));
     const rest = D.X.map((x) => shape(x, -1)), lines = A.map((a) => { const p = new Path2D(); for (let i = 0; i < a.length; i += 2) { if (i) { p.lineTo(a[i], a[i + 1]); } else { p.moveTo(a[0], a[1]); } } return p; });
     const next = T.map(() => new Set()); for (const s of side) { if (s.length > 1 && s[0] !== s[1]) { next[s[0]].add(s[1]); next[s[1]].add(s[0]); } }
 
     // ---------------- names ----------------
     const K1 = new Map(), K2 = new Map(), words = [], put = (m, k, i) => { if (k.length > 1) { const l = m.get(k) || []; if (!l.includes(i)) { l.push(i); } m.set(k, l); } };
     const sound = (k) => k.replace(/^sant(?=[bcdfgjlmnpqrv])/, 'san').replace(/tx|ch/g, '%').replace(/tz/g, 's').replace(/h/g, '').replace(/ll/g, 'y').replace(/[vw]/g, 'b').replace(/qu(?=[ei])|k|c(?![ei])/g, 'k').replace(/[zc]/g, 's').replace(/gu(?=[ei])/g, 'g').replace(/g(?=[ei])/g, 'j').replace(/n(?=[pb])/g, 'm').replace(/y$/, 'i').replace(/(.)\1/g, '$1');
-    const S1 = new Map();
+    const S1 = new Map(), S2 = new Map(), only = (l) => (l && l.length === 1 ? l : null);   // S1, S2: by their sound, the names and the other names
     for (const t of T) {
       const v = t.name.replace(/\(.*?\)/g, ' ').split('/'); if (BASQUE.test(t.id)) { for (const x of [...v]) { if (x.includes('-')) { v.push(...x.split('-')); } } } v.push(...t.name.split('/').map((x) => x.replace(/[()]/g, ' ')), t.name.replace(/[()]/g, ' '));
       for (const x of v) { const p = plain(x), b = bare(p); for (const k of [p, b]) { put(K1, tight(k), t.i); put(S1, sound(tight(k)), t.i); words.push([k, t.i]); } }
-      for (const x of t.more) { for (const y of x.split('/')) { const p = plain(y); for (const k of [p, bare(p)]) { put(K2, tight(k), t.i); put(S1, sound(tight(k)), t.i); } } }
+      for (const x of t.more) { for (const y of x.split('/')) { const p = plain(y); for (const k of [p, bare(p)]) { put(K2, tight(k), t.i); put(S2, sound(tight(k)), t.i); } } }
     }
     const keys = [...K1.keys()];
     const look = (m, q) => [...new Set([...(m.get(tight(q)) || []), ...(bare(q) === q ? [] : m.get(tight(bare(q))) || [])])];
@@ -78,10 +85,10 @@
     function read(q, done) {
       const k = tight(q), longer = keys.some((x) => x.length > k.length && x.startsWith(k) && K1.get(x).some((i) => !found.has(i))), l1 = look(K1, q);
       if (l1.length && (l1.some((i) => !found.has(i)) || !longer || done)) { return { take: l1, keep: longer }; }
-      const l2 = look(K2, q);
-      if (l2.length && (done || !longer)) { return { take: l2 }; }
+      const l2 = look(K2, q);   // another name that two towns share says nothing
+      if (l2.length === 1 && (done || !longer)) { return { take: l2 }; }
       if (!done || k.length < 3) { return {}; }
-      const s = S1.get(sound(k)) || S1.get(sound(tight(bare(q)))); if (s) { return { take: s }; }
+      const s = S1.get(sound(k)) || S1.get(sound(tight(bare(q)))) || only(S2.get(sound(k))) || only(S2.get(sound(tight(bare(q))))); if (s) { return { take: s }; }
       const m = q.split(' ').length, h = sound(k), w = [...new Set(words.filter(([x]) => { const p = x.split(' '); return p.length > m && sound(p.slice(0, m).join('')) === h; }).map((x) => x[1]))];
       if (w.length === 1 && k.length > 3) { return { take: w }; }
       if (w.length > 1) { return { many: w.length }; }
@@ -177,7 +184,7 @@
     const say = (t) => { $('say').textContent = t; };
     function take(l, typed) {
       const fresh = l.filter((i) => !found.has(i)); clearTimeout(timer);
-      if (!fresh.length) { mark(l[0]); say(T[l[0]].say + ' ya está en el mapa'); return false; }
+      if (!fresh.length) { mark(l[0]); say(tx('already', { t: T[l[0]].say })); return false; }
       if (!played) { played = true; tell('play'); }
       const q = typed ? tight(plain(typed)) : '';
       for (const i of fresh) { const t = T[i], v = t.name.split('/').find((x) => tight(plain(x)) === q || tight(bare(plain(x))) === q); if (v) { t.say = v; } mine.set(i, 1); found.set(i, 1); }
@@ -190,21 +197,22 @@
       const text = input.value, q = plain(text); clearTimeout(timer); if (!q) { say(''); return; }
       const r = read(q, done);
       if (r.take) { const was = take(r.take, text); if (r.keep && !done) { timer = setTimeout(() => { if (input.value === text) { input.value = ''; say(''); } }, 1900); } else if (was || done) { input.value = ''; } else { timer = setTimeout(() => { if (input.value === text) { input.value = ''; say(''); } }, 1500); } return; }
-      if (r.many) { say('Hay ' + r.many + ' que empiezan así'); return; }
-      if (r.none && done === 'enter') { say('No hay ninguno con ese nombre ' + D.at); input.classList.remove('no'); void input.offsetWidth; input.classList.add('no'); return; }
+      if (r.many) { say(tx('many', { n: r.many })); return; }
+      if (r.none && done === 'enter') { say(tx('none')); input.classList.remove('no'); void input.offsetWidth; input.classList.add('no'); return; }
       if (!done) { say(''); timer = setTimeout(() => typed('wait'), 1100); }
     }
     input.addEventListener('input', () => typed()); $('write').addEventListener('submit', (e) => { e.preventDefault(); typed('enter'); });
 
+    const past = () => well.size > round.right, whole = () => well.size === N;   // more than one round of «find it» played; every town found
     function numbers() {
-      const n = mode === 'write' ? count() : round.right; $('n').textContent = n; $('of').textContent = 'de ' + (mode === 'write' ? N : round.l.length);
-      const none = mode === 'write' && !n; $('send').hidden = mode === 'write' ? none : !round.over; $('give').hidden = mode !== 'write' || shown || none || n === N; $('fresh').hidden = mode === 'write' ? !(shown || n === N) : !round.over; $('fresh').textContent = mode === 'write' ? 'Empezar de nuevo' : 'Buscar otros ' + round.l.length;
+      const n = mode === 'write' ? count() : round.right; $('n').textContent = n; $('of').textContent = said(X.of, { N: mode === 'write' ? N : round.l.length });
+      const none = mode === 'write' && !n; $('send').hidden = mode === 'write' ? none : !round.over; $('give').hidden = mode !== 'write' || shown || none || n === N; $('fresh').hidden = mode === 'write' ? !(shown || n === N) : !round.over; $('fresh').textContent = mode === 'write' || whole() ? X.restart : tx('others', { n: Math.min(20, N - well.size) });
       $('write').hidden = mode !== 'write' || shown || n === N; $('ask').hidden = mode === 'write' || round.over; const end = mode === 'write' ? shown || n === N : round.over; $('end').hidden = !end; $('count').hidden = end;
-      if (end) { $('end').textContent = mode === 'write' ? sentence('Has') + '.' : 'Has encontrado ' + round.right + ' de ' + round.l.length + ' a la primera.'; }
+      if (end) { $('end').textContent = mode === 'write' ? sentence('') + '.' : whole() ? tx('found') : tx('right', { n: round.right, N: round.l.length }) + (past() ? ' ' + tx('far', { n: well.size }) : ''); }
       $('missing').hidden = !(mode === 'write' && shown && n < N);
       document.documentElement.classList.toggle('over', end);
     }
-    const sentence = (has) => count() === N ? has + ' puesto los ' + N + ' pueblos ' + D.d : has + ' puesto ' + count() + ' de los ' + N + ' pueblos ' + D.d;
+    const sentence = (who) => tx(who + (count() === N ? 'all' : 'some'), { n: count() });
     function finish() { tell('win'); input.blur(); book(); view.k = 1; hold(); numbers(); room(); setTimeout(size, 80); }
     function reveal() { for (const t of T) { if (mine.get(t.i) !== 1) { mine.set(t.i, 3); } } fill(); }
     function fill() {
@@ -214,39 +222,40 @@
     let sure = 0;
     $('fresh').addEventListener('click', () => {
       if (mode !== 'write') { ask(true); return; }
-      if (!sure) { sure = setTimeout(() => { sure = 0; numbers(); }, 3500); $('fresh').textContent = '¿Borrar los ' + count() + '? Toca otra vez'; return; }
+      if (!sure) { sure = setTimeout(() => { sure = 0; numbers(); }, 3500); $('fresh').textContent = tx('sure', { n: count() }); return; }
       clearTimeout(sure); sure = 0; mine.clear(); found.clear(); shown = false; save(); numbers(); book(); setTimeout(size, 60);
     });
-    $('send').addEventListener('click', () => { const url = 'https://cesio.es/adivina-pueblos/' + D.s + '/'; send((mode === 'write' ? sentence('He') : 'He encontrado ' + round.right + ' de ' + round.l.length + ' pueblos ' + D.d + ' en el mapa, a la primera') + '. ¿Cuántos sabes tú?\n' + url, picture()); });
-    function picture() {
-      const w = 1080, h = 1350, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'), m = document.createElement('canvas'), mh = 940; m.width = w - 80; m.height = mh; draw(m.getContext('2d'), w - 80, mh, 1, { k: 1, x: 0, y: 0 }, false);
-      q.fillStyle = PAPER; q.fillRect(0, 0, w, h); q.fillStyle = INK; q.textBaseline = 'alphabetic'; q.textAlign = 'left'; const n = String(mode === 'write' ? count() : round.right); q.font = '230px ' + FONT; q.fillText(n, 34, 214); const x = 34 + q.measureText(n).width + 28; q.font = '62px ' + FONT;
-      q.fillText('de ' + (mode === 'write' ? N : round.l.length) + ' pueblos', x, 128); q.fillText(D.d, x, 206); q.drawImage(m, 40, 268); q.font = '46px ' + FONT; q.fillText('cesio.es/adivina-pueblos/' + D.s, 40, 1290); return c;
+    $('send').addEventListener('click', () => send((mode === 'write' ? sentence('i') : past() ? tx('ifar', { n: well.size }) : tx('iright', { n: round.right, N: round.l.length })) + '. ' + X.you + '\n' + 'https://cesio.es/adivina-pueblos/' + (D.path || D.s) + '/', picture()));
+    function picture() {   // what arrives at the other phone: how many, of which land, and the question
+      const w = 1080, h = 1350, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'), m = document.createElement('canvas'), mh = 900; m.width = w - 80; m.height = mh; draw(m.getContext('2d'), w - 80, mh, 1, { k: 1, x: 0, y: 0 }, false);
+      const fit = (text, size, x, y) => { q.font = size + 'px ' + FONT; const wide = q.measureText(text).width; if (wide > w - 40 - x) { q.font = Math.floor(size * (w - 40 - x) / wide) + 'px ' + FONT; } q.fillText(text, x, y); };
+      q.fillStyle = PAPER; q.fillRect(0, 0, w, h); q.fillStyle = INK; q.textBaseline = 'alphabetic'; q.textAlign = 'left'; const all = mode === 'write' || past(), n = String(mode === 'write' ? count() : past() ? well.size : round.right); q.font = '230px ' + FONT; q.fillText(n, 34, 214); const x = 34 + q.measureText(n).width + 28;
+      fit(tx('pic', { N: all ? N : round.l.length }), 66, x, 126); fit(D.d, 66, x, 206); q.drawImage(m, 40, 254); fit(X.you, 84, 38, 1246); fit('cesio.es/adivina-pueblos/' + (D.path || D.s), 42, 40, 1314); return c;
     }
 
     // ---------------- where is it ----------------
-    const round = { l: [], at: 0, miss: 0, right: 0, over: false, wait: 0, map: new Map() };
+    const round = { l: [], at: 0, miss: 0, right: 0, over: false, wait: 0, map: new Map() }, well = new Set((store.get(D.s + ':map', [])).filter((id) => at.has(id)).map((id) => at.get(id)));   // well: found at the first touch, in this round or before; they are not asked again
     function ask(fresh) {
-      if (fresh) { const pool = [...T].sort((a, b) => b.pop - a.pop).slice(0, Math.max(20, Math.ceil(N * 0.7))), l = pool.map((t) => [Math.random() ** (1 / Math.sqrt(t.pop + 50)), t.i]).sort((a, b) => b[0] - a[0]).slice(0, Math.min(20, N)).map((x) => x[1]); Object.assign(round, { l: l.sort(() => Math.random() - 0.5), at: 0, miss: 0, right: 0, over: false, wait: 0, map: new Map() }); view.k = 1; hold(); }
+      if (fresh) { if (whole()) { well.clear(); } const rest = T.filter((t) => !well.has(t.i)).sort((a, b) => b.pop - a.pop), pool = rest.slice(0, Math.max(20, Math.ceil(rest.length * 0.7))), l = pool.map((t) => [Math.random() ** (1 / Math.sqrt(t.pop + 50)), t.i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map((x) => x[1]); Object.assign(round, { l: l.sort(() => Math.random() - 0.5), at: 0, miss: 0, right: 0, over: false, wait: 0, map: new Map() }); view.k = 1; hold(); }
       found.clear(); for (const x of round.map) { found.set(...x); } lamp = -1;
-      if (round.at >= round.l.length) { round.over = true; tell('win'); book(); view.k = 1; hold(); setTimeout(size, 60); } else { $('ask').querySelector('b').textContent = T[round.l[round.at]].name.split('/').pop() + '?'; $('step').textContent = (round.at + 1) + ' de ' + round.l.length; }
+      if (round.at >= round.l.length) { round.over = true; for (const i of well) { if (!found.has(i)) { found.set(i, 1); } } tell('win'); book(); view.k = 1; hold(); setTimeout(size, 60); } else { const b = document.createElement('b'), [a, z] = X.where.split('{t}'); b.textContent = T[round.l[round.at]].say + z; $('ask').replaceChildren(a, b); }
       numbers(); asked();
     }
     function near(i, x, y) { const t = T[i], P = place(W, H, fit, view); if (t.r * P.s > 13) { return false; } for (let a = 0; a < 12; a++) { for (const r of [6, 12]) { if (hit(x + r * Math.cos(a / 2), y + r * Math.sin(a / 2)) === i) { return true; } } } return false; }
     function go() { clearTimeout(round.wait); round.wait = 0; round.at++; round.miss = 0; tag = null; say(''); ask(); }
     function touch(x, y) {
       if (mode === 'write') { const i = hit(x, y); if (i >= 0 && found.has(i)) { mark(i, found.get(i) === 3, 2600); } input.blur(); return; }
-      if (round.over) { const i = hit(x, y); if (i >= 0) { mark(i, round.map.get(i) === 3, 2600); } return; }
+      if (round.over) { const i = hit(x, y); if (i >= 0) { mark(i, found.get(i) === 3, 2600); } return; }
       if (round.wait) { go(); return; }
       const want = round.l[round.at], i = hit(x, y); if (i < 0) { return; }
       if (!played) { played = true; tell('play'); }
       if (i === want || near(want, x, y)) {
-        const how = round.miss ? 2 : 1; round.map.set(want, how); found.set(want, how); if (how === 1) { round.right++; if (!still) { spread = { i: want, t: performance.now(), far: reach(T[want]) }; } }
+        const how = round.miss ? 2 : 1; round.map.set(want, how); found.set(want, how); if (how === 1) { round.right++; well.add(want); store.set(D.s + ':map', [...well].map((i) => T[i].id)); if (!still) { spread = { i: want, t: performance.now(), far: reach(T[want]) }; } }
         mark(want); say(''); numbers(); round.wait = setTimeout(go, 1000); return;
       }
       round.miss++; mark(i, false, 2200); const beside = next[want].has(i);
-      if (round.miss < 3) { say('Has tocado ' + T[i].say + (beside ? '. Es el de al lado' : '')); return; }
-      round.map.set(want, 3); found.set(want, 3); lamp = want; see(T[want]); mark(want, true, 2600); say('Estaba aquí. Has tocado ' + T[i].say); round.wait = setTimeout(go, 2700);
+      if (round.miss < 3) { say(tx(beside ? 'beside' : 'touched', { t: T[i].say })); return; }
+      round.map.set(want, 3); found.set(want, 3); lamp = want; see(T[want]); mark(want, true, 2600); say(tx('here', { t: T[i].say })); round.wait = setTimeout(go, 2700);
     }
     function turn(m) {
       mode = m; clearTimeout(round.wait); round.wait = 0; for (const b of document.querySelectorAll('[data-mode]')) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); }
@@ -329,5 +338,5 @@
     window.ADIVINA = { J, guess: (i) => guess(i), list: () => L, state: () => ({ n, over, me, zoomed }) };
   }
 
-  const d = $('data'); tell('open'); if (d) { const D = JSON.parse(d.textContent); if (D.days) { daily(D); } else { province(D); } }
+  const d = $('data'); if (d) { const D = JSON.parse(d.textContent); page = D.c || 0; tell('open'); if (ours !== null) { note(ours === '0' ? 'Las visitas de este aparato vuelven a contar' : 'Las visitas de este aparato ya no se cuentan'); } if (D.days) { daily(D); } else { province(D); } }
 })();
