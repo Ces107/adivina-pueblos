@@ -11,7 +11,7 @@
   const said = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
   let page = 0;   // which page is counted: 0 the front page, the others in build.py
   const ours = new URLSearchParams(location.search).get('nosotros'); if (ours !== null) { store.set('nosotros', ours === '0' ? 0 : 1); }   // our own phones and computers open ?nosotros=1 once and are not counted any more
-  function tell(ev) { if (location.hostname !== 'cesio.es' || store.get('nosotros', 0)) { return; } try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, city: 'adivina', block: page })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
+  function tell(ev, how) { if (location.hostname !== 'cesio.es' || store.get('nosotros', 0)) { return; } try { navigator.sendBeacon('https://gamekit-api.onrender.com/v1/city/web', new Blob([JSON.stringify({ ev, how, city: 'adivina', block: page })], { type: 'text/plain' })); } catch (e) { /* not counted */ } }
   const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const tight = (s) => s.replace(/ /g, '');
   const bare = (s) => { const r = s.replace(/^(el|la|los|las|l|els|les|lo|es|sa|ses|s|a|o|as|os|en) /, ''); return r.length > 1 ? r : s; };
@@ -41,11 +41,24 @@
       if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mi-mapa.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
     } catch (e) { if (!e || e.name !== 'AbortError') { note(X.nosend); } }
   }
-  function book() {
+  function book(slug) {   // slug: the town of the day
+    every(slug);
     if ($('light')) { $('light').hidden = false; }
     const B = window.BOOK, el = $('book');
     if (!el || !B || !B.url) { return; }
-    el.href = B.url; el.hidden = false; el.addEventListener('click', () => tell('book'), { once: true });
+    el.href = B.url; el.hidden = false; el.addEventListener('click', () => tell('book', 'enigmas'), { once: true });
+  }
+  // the book «Todos los pueblos de España», above the other one: after the town of the day, its own page; on a map, one line. /pueblos/book-page.js has its address and shows nothing while it is empty
+  const EVERY = { es: 'Todos los pueblos de España, nuestro libro con el plano de los 8.132 municipios, en Amazon', gl: 'Todos los pueblos de España, o noso libro co plano dos 8.132 municipios (en castelán), en Amazon', ca: 'Todos los pueblos de España, el nostre llibre amb el plànol dels 8.132 municipis (en castellà), en Amazon' };
+  let asked = false; async function every(slug) {
+    const el = $('book'); if (!el || asked) { return; } asked = true;
+    try {
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/pueblos/book-page.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+      const B = window.BookPage, u = B.href(); if (!u) { return; } let a = null;
+      if (slug) { a = await B.town(slug).then((t) => B.card(t, { tell })).catch(() => null); }
+      if (!a) { a = document.createElement('a'); a.className = 'book'; a.href = u; a.target = '_blank'; a.rel = 'noopener'; const s = document.createElement('span'); s.textContent = EVERY[document.documentElement.lang.slice(0, 2)] || EVERY.es; a.append(s); a.addEventListener('click', () => tell('book', 'todos')); B.seen(a, tell); }
+      const p = document.createElement('p'); p.id = 'every'; p.append(a); el.before(p); setTimeout(room, 80);
+    } catch (e) { asked = false; /* without it the page is as it was */ }
   }
 
   // ================================================================ a province ================================================================
@@ -323,7 +336,7 @@
       $('write').hidden = over; $('done').hidden = !over; document.documentElement.classList.toggle('over', !!over); if (!over) { return; }
       const t = L[J.i], k = streak(); $('answer').textContent = 'Es ' + t.n; $('where').textContent = t.p === t.n ? '' : t.p; $('how').textContent = me.w ? me.g.length === 1 ? 'Lo has acertado a la primera' : 'Lo has acertado en ' + me.g.length + ' intentos' : 'No lo has acertado en 6 intentos';
       $('row').textContent = k > 1 ? 'Has jugado ' + k + ' días seguidos' : ''; $('grow').href = '/pueblos/' + J.s + '/'; $('grow').textContent = 'Ver crecer ' + t.n + ' en 3D'; const pv = D.prov[t.q]; $('more').hidden = !pv; if (pv) { $('more').href = pv[0] + '/'; $('more').textContent = '¿Cuántos pueblos ' + pv[1] + ' sabes?'; }
-      const old = Array.from({ length: last }, (_, i) => last - i).find((d) => d !== n && !(all[d] && (all[d].w || all[d].g.length > 5))); $('old').hidden = !old; if (old) { $('old').href = '?n=' + old; $('old').textContent = 'Jugar el pueblo del día ' + old; } $('tomorrow').hidden = n !== last; book();
+      const old = Array.from({ length: last }, (_, i) => last - i).find((d) => d !== n && !(all[d] && (all[d].w || all[d].g.length > 5))); $('old').hidden = !old; if (old) { $('old').href = '?n=' + old; $('old').textContent = 'Jugar el pueblo del día ' + old; } $('tomorrow').hidden = n !== last; book(J.s);
     }
     function guess(i) {
       if (over || me.g.includes(i)) { if (!over) { note('Ese ya lo has dicho'); } input.value = ''; list.replaceChildren(); return; }

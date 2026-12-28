@@ -62,6 +62,7 @@ details[open] summary::after{transform:rotate(225deg) translate(-3px,-3px)}
 .book{display:inline-flex;align-items:center;gap:14px;margin-top:18px;text-decoration:none;max-width:32em}
 .book img{width:64px;height:auto;border:1px solid var(--ink)}
 .book span{text-decoration:underline}
+#every{margin-top:18px}#every .book{margin:0}#every .bookpage{max-width:24em;border:1.5px solid var(--ink);border-radius:0}#every+.book{margin-top:14px}
 #note{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:var(--land);padding:10px 16px 8px;z-index:9;white-space:nowrap}
 footer{margin-top:44px;font-size:16px;line-height:1.4;color:var(--soft)}
 footer p+p{margin-top:8px}
