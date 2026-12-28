@@ -208,7 +208,7 @@
     function finish() { tell('win'); input.blur(); book(); view.k = 1; hold(); numbers(); room(); setTimeout(size, 80); }
     function reveal() { for (const t of T) { if (mine.get(t.i) !== 1) { mine.set(t.i, 3); } } fill(); }
     function fill() {
-      const ul = $('missing').querySelector('ul'); ul.replaceChildren(...T.filter((t) => mine.get(t.i) === 3).map((t) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '/pueblos/' + t.slug + '/'; a.textContent = t.name; li.append(a); return li; }));
+      const ul = $('missing').querySelector('ul'); ul.replaceChildren(...T.filter((t) => mine.get(t.i) === 3).map((t) => { const li = document.createElement('li'), a = document.createElement(t.slug ? 'a' : 'span'); if (t.slug) { a.href = '/pueblos/' + t.slug + '/'; } a.textContent = t.name; li.append(a); return li; }));
     }
     $('give').addEventListener('click', () => { shown = true; reveal(); found.clear(); for (const x of mine) { found.set(...x); } save(); finish(); });
     let sure = 0;
