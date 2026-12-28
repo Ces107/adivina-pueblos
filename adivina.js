@@ -106,10 +106,23 @@
     const base = (w, h) => Math.min((w - 2 * edge - 14) / D.w, (h - 2 * edge - 14) / D.h);
     function size() {
       const b = cv.parentNode.getBoundingClientRect(); if (!b.width || !b.height) { return; }
-      dpr = Math.min(2.5, devicePixelRatio || 1); W = b.width; H = b.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); fit = base(W, H); hold(); asked();
+      dpr = Math.min(2.5, devicePixelRatio || 1); W = b.width; H = b.height; const was = [W, H].join(); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); if (was !== corner.of) { corner.of = was; corner(); } hold(); asked();
     }
-    function hold() { const k = view.k, mx = Math.max(0, (D.w * fit * k - W) / 2 + 40), my = Math.max(0, (D.h * fit * k - H) / 2 + 40); view.x = k > 1.01 ? Math.max(-mx, Math.min(mx, view.x)) : 0; view.y = k > 1.01 ? Math.max(-my, Math.min(my, view.y)) : 0; cv.style.touchAction = k > 1.01 ? 'none' : 'pan-y'; $('out').disabled = k <= 1.01; }
-    const place = (w, h, f, v) => ({ s: f * v.k, x: w / 2 + v.x - D.w * f * v.k / 2, y: h / 2 + v.y - D.h * f * v.k / 2 });
+    // the two buttons of the map go where there is no land under them; if every corner has some, the map leaves them a strip
+    let pr = 0, pb = 0;
+    function corner() {
+      const lens = $('in').parentNode, off = innerWidth >= 900 ? 26 : 16, gap = 5, free = (x, y, w, h) => {
+        const P = place(W, H, fit, { k: 1, x: 0, y: 0 }, true), l = (x - gap - P.x) / P.s, t = (y - gap - P.y) / P.s, z = (x + w + gap - P.x) / P.s, b = (y + h + gap - P.y) / P.s;
+        for (const s of T) { for (const poly of D.T[s.i][6]) { for (const q of poly[0]) { const a = A[q < 0 ? ~q : q]; for (let i = 0; i < a.length; i += 2) { const j = Math.min(i + 2, a.length - 2); if (Math.max(a[i], a[j]) > l && Math.min(a[i], a[j]) < z && Math.max(a[i + 1], a[j + 1]) > t && Math.min(a[i + 1], a[j + 1]) < b) { return false; } } } } }
+        g.setTransform(1, 0, 0, 1, 0, 0); return !T.some((s) => g.isPointInPath(s.path, (l + z) / 2, (t + b) / 2));
+      };
+      const set = (right, low, flat) => { lens.style.cssText = (right ? 'right:' : 'left:') + off + 'px;' + (right ? 'left' : 'right') + ':auto;' + (low ? 'bottom:' : 'top:') + (off + 2) + 'px;' + (low ? 'top' : 'bottom') + ':auto;grid-auto-flow:' + (flat ? 'column' : 'row'); };
+      pr = pb = 0; fit = base(W, H);
+      for (const [right, low] of [[1, 1], [0, 1], [1, 0], [0, 0]]) { for (const flat of [0, 1]) { const w = flat ? 90 : 42, h = flat ? 42 : 90; if (free(right ? W - off - w : off, low ? H - off - 2 - h : off + 2, w, h)) { set(right, low, flat); return; } } }
+      const strip = 42 + off - edge, side = base(W - strip, H), under = base(W, H - strip); if (side > under) { pr = strip; fit = side; } else { pb = strip; fit = under; } set(1, 1, side <= under);
+    }
+    function hold() { const k = view.k, mx = Math.max(0, (D.w * fit * k - W) / 2 + 120), my = Math.max(0, (D.h * fit * k - H) / 2 + 120); view.x = k > 1.01 ? Math.max(-mx, Math.min(mx, view.x)) : 0; view.y = k > 1.01 ? Math.max(-my, Math.min(my, view.y)) : 0; cv.style.touchAction = k > 1.01 ? 'none' : 'pan-y'; $('out').disabled = k <= 1.01; }
+    const place = (w, h, f, v, live) => ({ s: f * v.k, x: (w - (live ? pr : 0)) / 2 + v.x - D.w * f * v.k / 2, y: (h - (live ? pb : 0)) / 2 + v.y - D.h * f * v.k / 2 });
     const hatches = {};
     function hatch(c, colour, d) {   // pencil strokes
       const key = colour + d; if (hatches[key]) { return hatches[key]; }
@@ -118,7 +131,7 @@
       return (hatches[key] = c.createPattern(t, 'repeat'));
     }
     function draw(c, w, h, d, v, live) {
-      const P = place(w, h, live ? fit : base(w, h), v), to = () => c.setTransform(d * P.s, 0, 0, d * P.s, d * P.x, d * P.y), px = 1 / P.s;
+      const P = place(w, h, live ? fit : base(w, h), v, live), to = () => c.setTransform(d * P.s, 0, 0, d * P.s, d * P.x, d * P.y), px = 1 / P.s;
       c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = PAPER; c.fillRect(0, 0, w, h); to(); c.lineJoin = 'round';
       c.fillStyle = LAND; for (const t of T) { c.fill(t.path); } for (const x of rest) { c.fill(x); }
       for (const [i, how] of found) {
@@ -160,8 +173,8 @@
       for (let y = y0 - Math.ceil((y0 + h) / (2 * by)) * 2 * by; y < h; y += 2 * by) { const a = Math.max(edge, y), b = Math.min(h - edge, y + by); if (b > a) { c.fillRect(2, a, edge - 4, b - a); c.fillRect(w - edge + 2, a, edge - 4, b - a); } }
       c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(edge - 0.5, edge - 0.5, w - 2 * edge + 1, h - 2 * edge + 1); c.strokeRect(0.5, 0.5, w - 1, h - 1);
     }
-    function zoom(k, x = W / 2, y = H / 2) { const n = Math.max(1, Math.min(14, k)), q = n / view.k; view.x = x - W / 2 - (x - W / 2 - view.x) * q; view.y = y - H / 2 - (y - H / 2 - view.y) * q; view.k = n; hold(); asked(); }
-    const hit = (x, y) => { const P = place(W, H, fit, view); g.setTransform(P.s, 0, 0, P.s, P.x, P.y); for (const t of T) { if (g.isPointInPath(t.path, x, y)) { return t.i; } } return -1; };
+    function zoom(k, x = W / 2, y = H / 2) { const n = Math.max(1, Math.min(14, k)), q = n / view.k, u = x - (W - pr) / 2, v = y - (H - pb) / 2; view.x = u - (u - view.x) * q; view.y = v - (v - view.y) * q; view.k = n; hold(); asked(); }
+    const hit = (x, y) => { const P = place(W, H, fit, view, true); g.setTransform(P.s, 0, 0, P.s, P.x, P.y); for (const t of T) { if (g.isPointInPath(t.path, x, y)) { return t.i; } } return -1; };
     let tagT = 0;
     function mark(i, red, ms) { tag = { i, red }; clearTimeout(tagT); tagT = setTimeout(() => { tag = null; asked(); }, ms || 1700); asked(); }
     const fingers = new Map(); let moved = 0, pinch = 0;
@@ -192,7 +205,7 @@
       see(t); mark(t.i); say(''); save(); numbers(); if (count() === N) { finish(); } return true;
     }
     function reach(t) { let m = 0; for (const poly of D.T[t.i][6]) { for (const r of poly[0]) { const a = A[r < 0 ? ~r : r]; for (let i = 0; i < a.length; i += 2) { m = Math.max(m, Math.hypot(a[i] - t.x, a[i + 1] - t.y)); } } } return m; }
-    function see(t) { if (view.k <= 1.01) { return; } const P = place(W, H, fit, view), x = t.x * P.s + P.x, y = t.y * P.s + P.y; if (x < 30 || y < 50 || x > W - 30 || y > H - 30) { view.x += W / 2 - x; view.y += H / 2 - y; hold(); } }
+    function see(t) { if (view.k <= 1.01) { return; } const P = place(W, H, fit, view, true), x = t.x * P.s + P.x, y = t.y * P.s + P.y; if (x < 30 || y < 50 || x > W - 30 || y > H - 30) { view.x += W / 2 - x; view.y += H / 2 - y; hold(); } }
     function typed(done) {
       const text = input.value, q = plain(text); clearTimeout(timer); if (!q) { say(''); return; }
       const r = read(q, done);
@@ -241,7 +254,7 @@
       if (round.at >= round.l.length) { round.over = true; for (const i of well) { if (!found.has(i)) { found.set(i, 1); } } tell('win'); book(); view.k = 1; hold(); setTimeout(size, 60); } else { const b = document.createElement('b'), [a, z] = X.where.split('{t}'); b.textContent = T[round.l[round.at]].say + z; $('ask').replaceChildren(a, b); }
       numbers(); asked();
     }
-    function near(i, x, y) { const t = T[i], P = place(W, H, fit, view); if (t.r * P.s > 13) { return false; } for (let a = 0; a < 12; a++) { for (const r of [6, 12]) { if (hit(x + r * Math.cos(a / 2), y + r * Math.sin(a / 2)) === i) { return true; } } } return false; }
+    function near(i, x, y) { const t = T[i], P = place(W, H, fit, view, true); if (t.r * P.s > 13) { return false; } for (let a = 0; a < 12; a++) { for (const r of [6, 12]) { if (hit(x + r * Math.cos(a / 2), y + r * Math.sin(a / 2)) === i) { return true; } } } return false; }
     function go() { clearTimeout(round.wait); round.wait = 0; round.at++; round.miss = 0; tag = null; say(''); ask(); }
     function touch(x, y) {
       if (mode === 'write') { const i = hit(x, y); if (i >= 0 && found.has(i)) { mark(i, found.get(i) === 3, 2600); } input.blur(); return; }
@@ -268,7 +281,7 @@
     if (shown) { reveal(); book(); }
     for (const x of mine) { found.set(...x); }
     numbers(); size(); new ResizeObserver(size).observe(cv.parentNode); if (document.fonts) { document.fonts.load('19px Rotulo').then(() => { hatches.x = 0; asked(); }, () => 0); }
-    window.ADIVINA = { read: (s, done) => read(plain(s), done), T, found, state: () => ({ n: count(), N, mode, round }), point: (i) => { const P = place(W, H, fit, view); return [T[i].x * P.s + P.x, T[i].y * P.s + P.y]; } };
+    window.ADIVINA = { read: (s, done) => read(plain(s), done), T, found, state: () => ({ n: count(), N, mode, round }), point: (i) => { const P = place(W, H, fit, view, true); return [T[i].x * P.s + P.x, T[i].y * P.s + P.y]; } };
   }
 
   // ================================================================ the town of the day ================================================================
