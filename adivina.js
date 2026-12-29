@@ -209,7 +209,7 @@
     $('in').addEventListener('click', () => zoom(view.k * 1.8)); $('out').addEventListener('click', () => zoom(view.k / 1.8));
 
     // ---------------- write the names ----------------
-    const input = $('name'), kept = store.get(D.s, { f: [], s: 0 }), at = new Map(T.map((t) => [t.id, t.i])); let timer = 0, played = false;
+    const input = $('name'), kept = store.get(D.s, { f: [], s: 0 }), at = new Map(T.map((t) => [t.id, t.i])); let timer = 0, played = false, last = [-1, ''];
     const mine = new Map(); for (const id of kept.f || []) { if (at.has(id)) { mine.set(at.get(id), 1); } } shown = !!kept.s;
     const count = () => { let n = 0; for (const h of mine.values()) { if (h === 1) { n++; } } return n; };
     const save = () => store.set(D.s, { f: [...mine].filter((x) => x[1] === 1).map((x) => T[x[0]].id), s: shown ? 1 : 0, n: N });
@@ -226,9 +226,13 @@
     function reach(t) { let m = 0; for (const poly of D.T[t.i][6]) { for (const r of poly[0]) { const a = A[r < 0 ? ~r : r]; for (let i = 0; i < a.length; i += 2) { m = Math.max(m, Math.hypot(a[i] - t.x, a[i + 1] - t.y)); } } } return m; }
     function see(t) { if (view.k <= 1.01) { return; } const P = place(W, H, fit, view, true), x = t.x * P.s + P.x, y = t.y * P.s + P.y; if (x < 30 || y < 50 || x > W - 30 || y > H - 30) { view.x += W / 2 - x; view.y += H / 2 - y; hold(); } }
     function typed(done) {
-      const text = input.value, q = plain(text); clearTimeout(timer); if (!q) { say(''); return; }
-      const r = read(q, done);
-      if (r.take) { const was = take(r.take, text); if (r.keep && !done) { timer = setTimeout(() => { if (input.value === text) { input.value = ''; say(''); } }, 1900); } else if (was || done) { input.value = ''; } else { timer = setTimeout(() => { if (input.value === text) { input.value = ''; say(''); } }, 1500); } return; }
+      const text = input.value, q = plain(text); clearTimeout(timer); if (!q.startsWith(last[1])) { last = [-1, '']; } if (!q) { say(''); return; }
+      const r = read(q, done), more = r.take && r.take.includes(last[0]) && q.length > last[1].length && q.startsWith(last[1]);   // «Sagunt» was taken and the hand goes on to «Sagunto»: right, not «already on the map»
+      if (more) {
+        const k = tight(q), on = keys.some((x) => x.length > k.length && x.startsWith(k) && K1.get(x).includes(last[0])), end = () => { input.value = ''; last = [-1, '']; };   // «Castelló», «Castellón», «Castellón de la Plana»
+        say(''); if (on && !done) { timer = setTimeout(() => { if (input.value === text) { end(); } }, 1900); } else { end(); } return;
+      }
+      if (r.take) { const new1 = r.take.find((i) => !found.has(i)), was = take(r.take, text); last = was && r.keep && new1 !== undefined ? [new1, q] : [-1, '']; if (r.keep && !done) { timer = setTimeout(() => { if (input.value === text) { input.value = ''; say(''); } }, 1900); } else if (was || done) { input.value = ''; } else { timer = setTimeout(() => { if (input.value === text) { input.value = ''; say(''); } }, 1500); } return; }
       if (r.many) { say(tx('many', { n: r.many })); return; }
       if (r.none && done === 'enter') { say(tx('none')); input.classList.remove('no'); void input.offsetWidth; input.classList.add('no'); return; }
       if (!done) { say(''); timer = setTimeout(() => typed('wait'), 1100); }
