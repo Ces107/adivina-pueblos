@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Página no encontrada</title><meta name="robots" content="noindex"><meta name="theme-color" content="#e7eae4">
+<link rel="icon" href="/adivina-pueblos/icon.svg" type="image/svg+xml">
+<style>*{box-sizing:border-box;margin:0}html{-webkit-text-size-adjust:100%}[hidden]{display:none!important}.wait main{visibility:hidden}h1{text-wrap:balance}
+#q{font:inherit;font-size:18px;color:inherit;flex:1;width:100%;min-width:0;height:100%;border:0;outline:0;background:none;-webkit-appearance:none;appearance:none}#box svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+@font-face{font-family:Rotulo;src:url(/adivina-pueblos/rotulo.woff2) format("woff2");font-display:swap}
+body{background:#e7eae4;color:#14150f;font:19px/1.35 Rotulo,"Arial Narrow",Arial,sans-serif}
+main{max-width:592px;margin:0 auto;padding:clamp(24px,8vh,80px) 16px 40px}
+h1{font-size:clamp(29px,7vw,42px);line-height:1.08;font-weight:400}
+#box{display:block;margin-top:20px}#box svg{display:none}#q{height:50px;font-size:25px;background:#fcfdfb;border-bottom:3px solid #14150f;border-radius:0;padding:4px 10px 0}#q:focus{border-bottom-width:5px}#q::placeholder{color:#6d7065;font-size:21px;opacity:1}
+#ask,#none{margin-top:18px}#none{color:#c9301c}#hits{margin-top:8px;background:#fcfdfb;border:1.5px solid #14150f}#hits:empty{display:none}.hit:last-child{border:0}.hit b{font-weight:400}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:22px}nav a{color:inherit;padding:10px 0;text-underline-offset:3px}:focus-visible{outline:3px solid #c9301c;outline-offset:2px}
+.hit{display:block;padding:10px 14px;min-height:54px;border-bottom:1px solid #c5c9bf;color:inherit;text-decoration:none}.hit b{display:block;font-size:18px;line-height:1.2}.hit span{font-size:15px}.hit:hover,.hit:focus-visible{background:#14150f;color:#fcfdfb}.hit b{font-size:21px}.hit span{font-size:17px}</style>
+<script>(function () {
+const json = (f) => fetch('/pueblos/pack/' + f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
+let B = null;
+const CAST = { coruna: 'a coruna', 'la coruna': 'a coruna', lerida: 'lleida', gerona: 'girona', orense: 'ourense', poyo: 'poio', villagarcia: 'vilagarcia', 'villagarcia de arosa': 'vilagarcia de arousa', rianjo: 'rianxo', arosa: 'arousa', mahon: 'mao', ibiza: 'eivissa', ciudadela: 'ciutadella', fuenterrabia: 'hondarribia', mondragon: 'arrasate', vergara: 'bergara', oyarzun: 'oiartzun', guetaria: 'getaria', guecho: 'getxo', baracaldo: 'barakaldo', santurce: 'santurtzi', guernica: 'gernika', lequeitio: 'lekeitio', 'san baudilio': 'sant boi' };
+const T = {
+  ready: () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/pueblos/names.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).then(() => { B = TownNames.book(json); return B.list(); }),
+  async named(text, small) {
+    const k0 = TownNames.flat(text), k = CAST[k0] || k0, all = await B.list(), whole = (l) => l.filter((t) => [t.name, ...t.name.split('/')].some((n) => TownNames.flat(n) === k)), keyed = (l) => l.filter((t) => t.keys.includes(k));
+    let l = k ? [whole(all), keyed(all)].find((x) => x.length) || [] : [];
+    if (!l.length && small && k.length > 2) { const v = await B.villages().catch(() => []); l = [whole(v), keyed(v)].find((x) => x.length) || []; }
+    return l;
+  },
+  page: (t) => '/pueblos/' + t.slug + '/' + (t.of ? '?pueblo=' + t.id.split('-')[1] : ''),
+  row: (t, text) => [...TownNames.said(t, text), T.page(t)],
+  find: async (text) => B.find(text),
+};
+const PAGES = [["a-coruna","A Coruña","93 concellos",["coruna","la coruna"]],["alava","Álava","51 pueblos",["araba","araba alava"]],["albacete","Albacete","87 pueblos",[]],["alicante","Alicante","141 pueblos",["alacant"]],["almeria","Almería","103 pueblos",[]],["andalucia","Andalucía","785 pueblos",[]],["aragon","Aragón","731 municipios",[]],["asturias","Asturias","78 concejos",[]],["avila","Ávila","248 pueblos",[]],["badajoz","Badajoz","165 pueblos",[]],["baleares","Islas Baleares","67 pueblos",["islas baleares","illes balears"]],["barcelona","Barcelona","311 pueblos",[]],["burgos","Burgos","371 pueblos",[]],["caceres","Cáceres","223 pueblos",[]],["cadiz","Cádiz","45 pueblos",[]],["canarias","Canarias","88 pueblos",["islas canarias"]],["cantabria","Cantabria","102 pueblos",[]],["castellon","Castellón","135 pueblos",["castello"]],["castilla-la-mancha","Castilla-La Mancha","919 pueblos",[]],["castilla-y-leon","Castilla y León","2248 pueblos",["castilla leon"]],["cataluna","Cataluña","947 pueblos",["catalunya"]],["ciudad-real","Ciudad Real","102 pueblos",[]],["comunidad-valenciana","Comunidad Valenciana","542 municipios",["comunitat valenciana","valenciana"]],["cordoba","Córdoba","77 pueblos",[]],["cuenca","Cuenca","238 pueblos",[]],["extremadura","Extremadura","388 pueblos",[]],["fuerteventura","Fuerteventura","6 pueblos",[]],["galicia","Galicia","313 concellos",[]],["girona","Girona","221 pueblos",["gerona"]],["gran-canaria","Gran Canaria","21 pueblos",[]],["granada","Granada","174 pueblos",[]],["guadalajara","Guadalajara","288 pueblos",[]],["guipuzcoa","Guipúzcoa","88 pueblos",["gipuzkoa"]],["huelva","Huelva","80 pueblos",[]],["huesca","Huesca","202 pueblos",[]],["ibiza-formentera","Ibiza y Formentera","6 pueblos",["ibiza","eivissa","formentera"]],["jaen","Jaén","97 pueblos",[]],["la-palma","La Palma","14 pueblos",[]],["la-rioja","La Rioja","174 pueblos",["rioja"]],["lanzarote","Lanzarote","7 pueblos",[]],["las-palmas","Las Palmas","34 pueblos",[]],["leon","León","211 pueblos",[]],["lleida","Lleida","231 pueblos",["lerida"]],["lugo","Lugo","67 concellos",[]],["madrid","Madrid","179 pueblos",[]],["malaga","Málaga","103 pueblos",[]],["mallorca","Mallorca","53 pueblos",[]],["menorca","Menorca","8 pueblos",[]],["murcia","Murcia","45 pueblos",[]],["navarra","Navarra","272 pueblos",[]],["ourense","Ourense","92 concellos",["orense"]],["pais-vasco","País Vasco","252 pueblos",["euskadi"]],["palencia","Palencia","191 pueblos",[]],["pontevedra","Pontevedra","61 concellos",[]],["salamanca","Salamanca","362 pueblos",[]],["santa-cruz-de-tenerife","Santa Cruz de Tenerife","54 pueblos",[]],["segovia","Segovia","209 pueblos",[]],["sevilla","Sevilla","106 pueblos",[]],["soria","Soria","183 pueblos",[]],["tarragona","Tarragona","184 pueblos",[]],["tenerife","Tenerife","31 pueblos",[]],["teruel","Teruel","236 pueblos",[]],["toledo","Toledo","204 pueblos",[]],["valencia","Valencia","266 pueblos",["valencia provincia"]],["valladolid","Valladolid","225 pueblos",[]],["vizcaya","Vizcaya","113 pueblos",["bizkaia"]],["zamora","Zamora","248 pueblos",[]],["zaragoza","Zaragoza","293 pueblos",[]]], flat = (s) => TownNames.flat(s), INE = "alava albacete alicante almeria avila badajoz baleares barcelona burgos caceres cadiz castellon ciudad-real cordoba a-coruna cuenca girona granada guadalajara guipuzcoa huelva huesca jaen leon lleida la-rioja lugo madrid malaga murcia navarra ourense asturias palencia las-palmas pontevedra salamanca santa-cruz-de-tenerife cantabria segovia sevilla soria tarragona teruel toledo valencia valladolid vizcaya zamora zaragoza".split(' ');
+const page = (p) => [p[1], p[2], '/adivina-pueblos/' + p[0] + '/'], names = (p) => [p[0], p[1], ...p[3]].map(flat);
+const town = (t, text) => { const p = PAGES.find((x) => x[0] === INE[t.id.slice(0, 2) - 1]); return p && [TownNames.said(t, text)[0], 'Juega con los pueblos de ' + p[1], '/adivina-pueblos/' + p[0] + '/']; };
+const towns = async (text) => (await T.find(text)).filter((t) => !t.of).map((t) => [t, town(t, text)]).filter((x) => x[1]);
+const pages = (text) => PAGES.filter((p) => names(p).some((n) => (' ' + n).includes(' ' + flat(text)))).map(page);
+const SITE = { home: '/adivina-pueblos/', ready: T.ready, find: async (text) => [...pages(text), ...(await towns(text)).map((x) => x[1])],
+  async exact(text) {
+    const p = PAGES.find((x) => names(x).includes(flat(text)));
+    return p ? { go: page(p)[2] } : { rows: (await T.named(text)).map((t) => town(t, text)).filter(Boolean) };
+  },
+  like: async (text) => [...pages(text), ...(await towns(text)).filter((x) => !x[0].near).map((x) => x[1])] };
+const $ = (id) => document.getElementById(id), root = document.documentElement;
+const undo = (s) => { let t = s; for (let i = 0; i < 2 && /%[0-9a-f]{2}/i.test(t); i++) { try { t = decodeURIComponent(t); } catch (e) { t = t.replace(/%([0-9a-f]{2})/gi, (m, x) => String.fromCharCode(parseInt(x, 16))); } } return t; };
+const raw = (location.pathname.toLowerCase().startsWith(SITE.home) ? location.pathname.slice(SITE.home.length) : location.pathname.slice(1)).split('/').filter(Boolean);
+const parts = raw.map((s) => undo(s).replace(/\.(?:html?|php|aspx?)$/i, '').replace(/[-_+\s]+/g, ' ').trim().slice(0, 60)).filter((s) => s && !/^(?:index|404)$/i.test(s));
+let typed = 0;
+
+function leave(to) {
+  const u = new URL(to, location.origin);
+  if (typed || u.pathname === location.pathname) return false;
+  new URLSearchParams(location.search).forEach((v, k) => { if (!u.searchParams.has(k)) u.searchParams.set(k, v); });
+  if (!u.hash) u.hash = location.hash;
+  location.replace(u.href);
+  return true;
+}
+function draw(rows, none) {
+  $('hits').replaceChildren(...rows.slice(0, 8).map(([name, under, to]) => {
+    const a = document.createElement('a'), b = document.createElement('b'), s = document.createElement('span');
+    a.className = 'hit'; a.href = to; b.textContent = name; s.textContent = under; a.append(b, s);
+    return a;
+  }));
+  $('none').hidden = !none || rows.length > 0;
+}
+const show = () => root.classList.remove('wait');
+async function start() {
+  await SITE.ready();
+  $('box').hidden = false;
+  let rows = [];
+  for (let i = parts.length - 1; i >= 0 && !rows.length; i--) {
+    const r = await SITE.exact(parts[i], parts, i) || {};
+    if (r.go && leave(r.go)) return;
+    if (i === parts.length - 1) rows = r.rows || [];
+  }
+  const last = parts[parts.length - 1] || '';
+  if (!rows.length && last) rows = await SITE.like(last);
+  if (rows.length && !typed) { $('q').value = last.charAt(0).toUpperCase() + last.slice(1); $('ask').hidden = false; draw(rows); }
+  show();
+}
+root.classList.add('wait');
+setTimeout(show, 1500);
+document.addEventListener('DOMContentLoaded', () => {
+  $('q').addEventListener('input', async () => {
+    const n = ++typed, t = $('q').value.trim(), rows = t ? await SITE.find(t).catch(() => []) : [];
+    if (n === typed) { $('ask').hidden = true; draw(rows, t.length > 0); }
+  });
+  $('q').addEventListener('keydown', (e) => { const a = $('hits').querySelector('a'); if (e.key === 'Enter' && a) a.click(); });
+  start().catch(show);
+});
+})();</script>
+</head><body><main>
+<h1>No hay ninguna página con esa dirección.</h1>
+<label id="box" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" placeholder="Provincia o pueblo" aria-label="Provincia o pueblo" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label>
+<p id="ask" hidden>¿Buscabas algo de esto?</p><p id="none" role="status" hidden>No encontramos ese nombre.</p><div id="hits"></div>
+<nav><a href="/adivina-pueblos/">Ir a la portada</a><a href="/adivina-pueblos/#provincias">Elegir una provincia</a></nav>
+</main></body></html>
